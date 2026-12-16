@@ -5,7 +5,7 @@ En la carpeta ejecuta `python -m http.server 8000` y abre http://localhost:8000.
 
 ## 2. Base de datos (Supabase)
 1. Crea un proyecto en https://supabase.com.
-2. SQL Editor: pega `schema.sql` y ejecútalo.
+2. SQL Editor: ejecuta `schema.sql` y luego `migracion_002.sql` y `migracion_003.sql`. Para WhatsApp, despliega `supabase/functions/notificar-whatsapp`.
 3. Authentication > Users: crea tu usuario (correo y contraseña).
 4. Authentication: desactiva el registro de nuevos usuarios.
 5. Copia la URL del proyecto y la clave `sb_publishable_...` en `config.js`.
@@ -20,6 +20,9 @@ En la carpeta ejecuta `python -m http.server 8000` y abre http://localhost:8000.
 
 En GitHub: Settings > Pages > Deploy from a branch > `main` / `(root)`.
 URL: https://TU_USUARIO.github.io/finanzas/
+
+## Importar historial
+En Google Sheets: Archivo > Descargar > Microsoft Excel (.xlsx) y cárgalo en la web.
 
 ## 4. En el celular
 Abre la URL y usa "Agregar a pantalla de inicio".
