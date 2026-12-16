@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.supabase.co">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.supabase.co">
 <title>Finanzas</title>
 <link rel="stylesheet" href="styles.css">
 </head>
@@ -24,6 +24,12 @@
       <label><input type="radio" name="type" value="egreso" checked><span>Egreso</span></label>
       <label><input type="radio" name="type" value="ingreso"><span>Ingreso</span></label>
       <label><input type="radio" name="type" value="transferencia"><span>Transferir</span></label>
+    </div>
+    <div id="boleta">
+      <button type="button" id="escanear" class="primario">Escanear QR de boleta</button>
+      <div id="visor" hidden><div id="lector"></div><button type="button" id="cerrar">Cancelar</button></div>
+      <label>Foto de la boleta (opcional)<input name="foto" type="file" accept="image/*" capture="environment"></label>
+      <small id="qr-info"></small><div id="lector-foto" hidden></div>
     </div>
     <label>Detalle<input name="detail" required maxlength="120"></label>
     <label>Categoría<select name="category"></select></label>
@@ -55,7 +61,9 @@
 <p id="aviso" role="status"></p>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script src="config.js"></script>
 <script src="app.js"></script>
+<script src="boleta.js"></script>
 </body>
 </html>

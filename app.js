@@ -16,7 +16,7 @@ const hoy = () => new Date().toLocaleDateString('sv'); // fecha local, no UTC
 const color = i => COLORES[i % COLORES.length];
 
 const db = CONFIG.url ? supabase.createClient(CONFIG.url, CONFIG.key) : null;
-let movs = [], presupuestos = {}, iniciales = {}, editando = null;
+let movs = [], presupuestos = {}, iniciales = {}, boleta = {}, editando = null;
 
 /* ---------- Datos: Supabase o demo local ---------- */
 const local = {
@@ -51,7 +51,12 @@ async function guardarSaldo(account, amount) {
   local.guardar('saldos', {...iniciales, [account]: amount});
 }
 async function borrarMov(id) {
-  if (db) return ok(await db.from('movements').delete().eq('id', id));
+  if (db) {
+    const foto = movs.find(x => x.id === id)?.foto_path;
+    ok(await db.from('movements').delete().eq('id', id));
+    if (foto) ok(await db.storage.from('boletas').remove([foto]));
+    return;
+  }
   local.guardar('movs', movs.filter(x => x.id !== id));
 }
 async function guardarPresu(category, amount) {
@@ -74,6 +79,7 @@ function ajustarForm() {
   form.account_to.innerHTML = opciones(CUENTAS);
   form.account_to.selectedIndex = 1;
   form.method.parentElement.hidden = esT;
+  $('#boleta').hidden = t !== 'egreso';
   $('#destino').hidden = !esT;
   $('#comision').hidden = !esT || !!editando;
 }
@@ -83,6 +89,7 @@ function reglaEfectivo() { // el efectivo vive dentro de Interbank
   form.account.disabled = efectivo;
 }
 function limpiar() {
+  boleta = {}; $('#qr-info').textContent = '';
   editando = null; form.reset(); ajustarForm(); reglaEfectivo();
   form.date.value = hoy(); $('#guardar').textContent = 'Agregar';
 }
@@ -101,9 +108,14 @@ form.addEventListener('submit', e => {
       category: form.category.value, method: esT ? null : form.method.value, account: form.account.value,
       account_to: esT ? form.account_to.value : null, date: form.date.value, amount: Number(form.amount.value)
     };
+    const previo = movs.find(x => x.id === editando) || {};
+    const datos = t === 'egreso' ? {...previo, ...boleta} : {};
+    for (const k of ['ruc_emisor','comprobante','foto_path']) m[k] = datos[k] ?? null;
+    const foto = t === 'egreso' && form.foto.files[0];
+    if (foto) m.foto_path = await subirFoto(foto, m.id);
     const lista = [m], fee = Number(form.fee.value);
     if (esT && !editando && fee > 0) lista.push({...m, id: crypto.randomUUID(), type:'egreso', category:'Operaciones bancarias',
-      method:'Banca móvil', account_to: null, detail: ('Comisión: ' + m.detail).slice(0,120), amount: fee});
+      method:'Banca móvil', account_to: null, ruc_emisor: null, comprobante: null, foto_path: null, detail: ('Comisión: ' + m.detail).slice(0,120), amount: fee});
     await guardarMovs(lista);
     $('#mes').value = form.date.value.slice(0,7);
     limpiar(); await cargar();
@@ -161,7 +173,7 @@ function pintar() {
   $('#lista').innerHTML = delMes.map(m => `<li>
     <span>${esc(m.category)}<small>${m.type === 'transferencia' ? esc(m.account + ' → ' + m.account_to) + ', ' : ''}${esc(m.date.split('-').reverse().join('/'))}, ${esc(m.detail)}</small></span>
     <b>${({ingreso:'+', egreso:'−', transferencia:'⇄'})[m.type]} ${soles(centimos(m.amount))}</b>
-    <button data-editar="${esc(m.id)}" aria-label="Editar">✎</button><button data-borrar="${esc(m.id)}" aria-label="Eliminar">✕</button></li>`).join('') || '<li>Registra tu primer movimiento</li>';
+    ${m.foto_path ? `<button data-foto="${esc(m.id)}" aria-label="Ver boleta">📎</button>` : ''}<button data-editar="${esc(m.id)}" aria-label="Editar">✎</button><button data-borrar="${esc(m.id)}" aria-label="Eliminar">✕</button></li>`).join('') || '<li>Registra tu primer movimiento</li>';
 }
 
 $('#presu').addEventListener('change', e => intentar(async () => {
@@ -196,7 +208,7 @@ $('#exportar').addEventListener('click', () => {
 });
 $('#importar').addEventListener('change', e => intentar(async () => {
   const d = JSON.parse(await e.target.files[0].text());
-  const campos = ['id','type','detail','category','method','account','account_to','date','amount'];
+  const campos = ['id','type','detail','category','method','account','account_to','date','amount','ruc_emisor','comprobante','foto_path'];
   const lista = d.movs.map(m => Object.fromEntries(campos.map(k => [k, m[k] ?? null])));
   if (lista.length) await guardarMovs(lista);
   await cargar();
