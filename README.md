@@ -21,6 +21,9 @@ En la carpeta ejecuta `python -m http.server 8000` y abre http://localhost:8000.
 En GitHub: Settings > Pages > Deploy from a branch > `main` / `(root)`.
 URL: https://TU_USUARIO.github.io/finanzas/
 
+## Tarjetas
+Ejecuta `migracion_cuentas.sql` en Supabase (una sola vez).
+
 ## Importar historial
 En Google Sheets: Archivo > Descargar > Microsoft Excel (.xlsx) y cárgalo en la web.
 

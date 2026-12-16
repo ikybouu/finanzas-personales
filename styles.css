@@ -29,6 +29,9 @@ small{color:var(--suave);display:block}
 progress{width:100%;height:6px;accent-color:var(--acento)}.pasado small{color:#ff8a65}
 #lista li span{flex:1;overflow-wrap:anywhere}#lista button{padding:4px 8px}
 #saldos input{width:130px}
+.par{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+#gestion li{flex-wrap:wrap;border-bottom:1px solid var(--borde)}#gestion button{padding:4px 10px}
+.check{display:flex;gap:6px;align-items:center}.check input{width:auto}
 #aviso{position:fixed;bottom:12px;left:12px;right:12px;text-align:center;color:var(--acento)}
 @media(max-width:1050px){main{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:480px){.kpis{grid-template-columns:1fr}}

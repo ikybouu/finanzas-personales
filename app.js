@@ -4,7 +4,10 @@ const CATEGORIAS = {
   transferencia: ['Entre cuentas','Ahorro','Retiro de ahorro'],
   egreso: ['Accesorio','Apuesta','Cocina y víveres','Comida chatarra','Comida fuera de casa','Habitación','Entretenimiento y ocio','Gimnasio','Higiene y salud','Limpieza','Materiales y libros','Movilidad extra','Operaciones bancarias','Regalo','Ropa','Salidas o encuentros','Suscripciones','Transporte','Otros']
 };
-const CUENTAS = ['BBVA','BCP Personal','BCP Fijos','Interbank','Banco de la Nación'];
+const AHORRO = 'Banco de la Nación', EFECTIVO = 'Interbank';
+const BASE = ['BBVA','BCP Personal','BCP Fijos','Interbank','Banco de la Nación'].map((name,position) =>
+  ({name, position, for_income:true, for_expense:true, available: name !== 'Banco de la Nación', active:true}));
+let cuentas = BASE, CUENTAS = BASE.map(c => c.name), excluidas = new Set();
 const METODOS = ['Banca móvil','Efectivo','Tarjeta'];
 const COLORES = ['#d9603b','#e9a23b','#c9b79c','#8f9e6b','#5f9ea0','#7d86c4','#b56b9a','#a3452c','#776e66','#f0c9a0'];
 
@@ -30,6 +33,8 @@ async function cargar() {
     movs = local.leer('movs') || [];
     presupuestos = local.leer('presu') || {};
     iniciales = local.leer('saldos') || {};
+    cuentas = local.leer('cuentas') || BASE;
+    excluidas = new Set(local.leer('excluidas') || []);
   } else {
     movs = [];
     for (let i = 0; ; i += 1000) { // Supabase limita las filas por consulta
@@ -37,9 +42,15 @@ async function cargar() {
       movs.push(...lote);
       if (lote.length < 1000) break;
     }
-    presupuestos = Object.fromEntries(ok(await db.from('budgets').select('*')).map(b => [b.category, b.amount]));
+    const cat = ok(await db.from('budgets').select('*'));
+    presupuestos = Object.fromEntries(cat.map(b => [b.category, b.amount]));
+    excluidas = new Set(cat.filter(b => b.excluded).map(b => b.category));
+    cuentas = ok(await db.from('accounts').select('name,position,for_income,for_expense,available,active'));
+    if (!cuentas.length) { await guardarCuentas(BASE); cuentas = BASE; }
     iniciales = Object.fromEntries(ok(await db.from('balances').select('*')).map(b => [b.account, b.amount]));
   }
+  cuentas = [...cuentas].sort((x,y) => x.position - y.position);
+  CUENTAS = cuentas.map(c => c.name);
   pintar();
 }
 async function guardarMovs(lista) { // un solo upsert: atómico
@@ -70,23 +81,29 @@ async function intentar(fn) {
 
 /* ---------- Formulario ---------- */
 const form = $('#mov');
-const opciones = l => l.map(o => `<option>${o}</option>`).join('');
+const opciones = l => l.map(o => `<option>${esc(o)}</option>`).join('');
 function ajustarForm() {
   const t = form.type.value, esT = t === 'transferencia';
   form.category.innerHTML = opciones(CATEGORIAS[t]);
   form.method.innerHTML = opciones(METODOS);
-  form.account.innerHTML = opciones(CUENTAS);
-  form.account_to.innerHTML = opciones(CUENTAS);
+  const uso = {ingreso:'for_income', egreso:'for_expense'}[t];
+  const nombres = cuentas.filter(c => c.active && (!uso || c[uso])).map(c => c.name);
+  form.account.innerHTML = opciones(nombres);
+  form.account_to.innerHTML = opciones(nombres);
   form.account_to.selectedIndex = 1;
   form.method.parentElement.hidden = esT;
   $('#boleta').hidden = t !== 'egreso';
   $('#destino').hidden = !esT;
   $('#comision').hidden = !esT || !!editando;
 }
-function reglaEfectivo() { // el efectivo vive dentro de Interbank
-  const efectivo = form.type.value !== 'transferencia' && form.method.value === 'Efectivo';
-  if (efectivo) form.account.value = 'Interbank';
-  form.account.disabled = efectivo;
+function reglaEfectivo() { // efectivo en Interbank; ahorro en Banco de la Nación
+  const esT = form.type.value === 'transferencia', cat = form.category.value;
+  const efectivo = !esT && form.method.value === 'Efectivo';
+  if (efectivo) form.account.value = EFECTIVO;
+  if (esT && cat === 'Retiro de ahorro') form.account.value = AHORRO;
+  if (esT && cat === 'Ahorro') form.account_to.value = AHORRO;
+  form.account.disabled = efectivo || (esT && cat === 'Retiro de ahorro');
+  form.account_to.disabled = esT && cat === 'Ahorro';
 }
 function limpiar() {
   boleta = {}; $('#qr-info').textContent = '';
@@ -132,24 +149,25 @@ async function notificar(id) {
 /* ---------- Dashboard ---------- */
 const suma = (l, t) => l.filter(m => m.type === t).reduce((s,m) => s + centimos(m.amount), 0);
 
-const ahorro = l => l.filter(m => m.type === 'transferencia').reduce((s,m) =>
-  s + centimos(m.amount) * ({'Ahorro':1,'Retiro de ahorro':-1}[m.category] || 0), 0);
-const neto = c => movs.reduce((s,m) => {
+const neto = (c, lista) => lista.reduce((s,m) => {
   const v = centimos(m.amount);
   if (m.account === c) s += m.type === 'ingreso' ? v : -v;
   if (m.account_to === c) s += v;
   return s;
 }, 0);
+const saldo = (c, lista = movs) => centimos(iniciales[c] || 0) + neto(c, lista);
+const gastos = l => l.filter(m => m.type === 'egreso' && !excluidas.has(m.category));
 
 function pintar() {
   const mes = $('#mes').value;
   const delMes = movs.filter(m => m.date.startsWith(mes)).sort((a,b) => b.date.localeCompare(a.date));
-  const ing = suma(delMes,'ingreso'), egr = suma(delMes,'egreso');
-  $('#ing').textContent = soles(ing); $('#egr').textContent = soles(egr); const aho = ahorro(delMes);
-  $('#aho').textContent = soles(aho); $('#rest').textContent = soles(ing-egr-aho);
+  const ing = suma(delMes,'ingreso'), egr = suma(gastos(delMes),'egreso');
+  $('#ing').textContent = soles(ing); $('#egr').textContent = soles(egr); const aho = neto(AHORRO, delMes);
+  const disponibles = cuentas.filter(c => c.available);
+  $('#aho').textContent = soles(aho); $('#rest').textContent = soles(disponibles.reduce((s,c) => s + neto(c.name, delMes), 0));
 
   const gasto = {};
-  delMes.filter(m => m.type === 'egreso').forEach(m => gasto[m.category] = (gasto[m.category]||0) + centimos(m.amount));
+  gastos(delMes).forEach(m => gasto[m.category] = (gasto[m.category]||0) + centimos(m.amount));
   let acum = 0;
   const partes = Object.entries(gasto).sort((a,b) => b[1]-a[1]).map(([cat,v],i) => {
     const desde = acum; acum += v/egr*100;
@@ -161,7 +179,7 @@ function pintar() {
   const [a, n] = mes.split('-').map(Number);
   const meses = [5,4,3,2,1,0].map(d => new Date(a, n-1-d, 1)).map(f => ({
     nombre: f.toLocaleDateString('es-PE',{month:'short'}),
-    total: suma(movs.filter(m => m.date.startsWith(f.toLocaleDateString('sv').slice(0,7))), 'egreso')
+    total: suma(gastos(movs.filter(m => m.date.startsWith(f.toLocaleDateString('sv').slice(0,7)))), 'egreso')
   }));
   const max = Math.max(1, ...meses.map(m => m.total));
   $('#barras').innerHTML = meses.map(m => `<div title="${soles(m.total)}">${Math.round(m.total/100)}<span style="height:${m.total/max*90}px"></span>${m.nombre}</div>`).join('');
@@ -170,12 +188,14 @@ function pintar() {
     const meta = cat === 'Ahorro', g = meta ? aho : gasto[cat] || 0, tope = centimos(presupuestos[cat] || 0);
     return `<div class="${!meta && tope && g > tope ? 'pasado' : ''}"><label>${meta ? 'Meta de ahorro' : cat}<input type="number" min="0" step="0.01" data-cat="${cat}" value="${presupuestos[cat] || ''}" placeholder="Sin límite"></label>
       <progress max="${tope || 1}" value="${tope ? Math.max(0, Math.min(g,tope)) : 0}"></progress>
-      <small>${soles(g)}${tope ? `, ${Math.round(g/tope*100)}%` : ''}</small></div>`;
+      <small>${soles(g)}${tope ? `, ${Math.round(g/tope*100)}%` : ''}</small>${meta ? '' : `<label class="check"><input type="checkbox" data-incluir="${cat}" ${excluidas.has(cat) ? '' : 'checked'}>Cuenta como gasto</label>`}</div>`;
   }).join('');
 
-  const saldos = CUENTAS.map(c => [c, centimos(iniciales[c] || 0) + neto(c)]);
-  $('#saldos').innerHTML = saldos.map(([c,v]) => `<li>${c}<input type="number" step="0.01" data-cuenta="${c}" value="${(v/100).toFixed(2)}" aria-label="Saldo de ${c}"></li>`).join('')
-    + `<li>Total<b>${soles(saldos.reduce((s,x) => s + x[1], 0))}</b></li>`;
+  const hasta = movs.filter(m => m.date.slice(0,7) <= mes);
+  const fila = c => `<li><span>${esc(c.name)}<small>Este mes: ${soles(neto(c.name, delMes))}${c.available ? '' : ', no disponible'}</small></span><b>${soles(saldo(c.name, hasta))}</b></li>`;
+  $('#saldos').innerHTML = cuentas.filter(c => c.active || saldo(c.name, hasta)).map(fila).join('')
+    + `<li>Disponible para gastar<b>${soles(disponibles.reduce((s,c) => s + saldo(c.name, hasta), 0))}</b></li>`;
+  pintarGestion();
 
   $('#lista').innerHTML = delMes.map(m => `<li>
     <span>${esc(m.category)}<small>${m.type === 'transferencia' ? esc(m.account + ' → ' + m.account_to) + ', ' : ''}${esc(m.date.split('-').reverse().join('/'))}, ${esc(m.detail)}</small></span>
@@ -184,7 +204,10 @@ function pintar() {
 }
 
 $('#presu').addEventListener('change', e => intentar(async () => {
-  await guardarPresu(e.target.dataset.cat, Number(e.target.value)); await cargar();
+  const {cat, incluir} = e.target.dataset;
+  if (incluir) await guardarExcluida(incluir, !e.target.checked);
+  else await guardarPresu(cat, Number(e.target.value));
+  await cargar();
 }));
 $('#lista').addEventListener('click', e => {
   const {editar, borrar} = e.target.dataset;
@@ -195,21 +218,17 @@ $('#lista').addEventListener('click', e => {
   if (editar) {
     const m = movs.find(x => x.id === editar);
     editando = m.id; form.type.value = m.type; ajustarForm();
-    ['detail','category','method','account','account_to','date','amount'].forEach(k => { if (m[k]) form[k].value = m[k]; });
+    ['detail','category','method','account','account_to','date','amount'].forEach(k => { if (!m[k]) return;
+      if (k.startsWith('account') && ![...form[k].options].some(o => o.value === m[k])) form[k].add(new Option(m[k]));
+      form[k].value = m[k]; });
     reglaEfectivo(); $('#guardar').textContent = 'Guardar cambios'; form.scrollIntoView();
   }
 });
 $('#mes').addEventListener('change', pintar);
 
-$('#saldos').addEventListener('change', e => intentar(async () => {
-  const c = e.target.dataset.cuenta;
-  if (e.target.value !== '') await guardarSaldo(c, (centimos(e.target.value) - neto(c)) / 100);
-  await cargar();
-}));
-
 /* ---------- Respaldo ---------- */
 $('#exportar').addEventListener('click', () => {
-  const url = URL.createObjectURL(new Blob([JSON.stringify({movs, presupuestos, iniciales})], {type:'application/json'}));
+  const url = URL.createObjectURL(new Blob([JSON.stringify({movs, presupuestos, iniciales, cuentas, excluidas: [...excluidas]})], {type:'application/json'}));
   Object.assign(document.createElement('a'), {href: url, download: `finanzas-${hoy()}.json`}).click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
@@ -217,18 +236,20 @@ $('#importar').addEventListener('change', e => intentar(async () => {
   const d = JSON.parse(await e.target.files[0].text());
   const campos = ['id','type','detail','category','method','account','account_to','date','amount','ruc_emisor','comprobante','foto_path'];
   const lista = d.movs.map(m => Object.fromEntries(campos.map(k => [k, m[k] ?? null])));
+  if (d.cuentas?.length) { await guardarCuentas(d.cuentas); await cargar(); } // antes que los movimientos
   if (lista.length) await guardarMovs(lista);
   await cargar();
   for (const [k,v] of Object.entries(d.presupuestos || {})) { await guardarPresu(k, v); presupuestos[k] = v; }
   for (const [k,v] of Object.entries(d.iniciales || {})) { await guardarSaldo(k, v); iniciales[k] = v; }
-  e.target.value = ''; await cargar();
+  for (const c of d.excluidas || []) { await guardarExcluida(c, true); excluidas.add(c); }
+  e.target.value = ''; await cargar(); limpiar();
 }));
 
 /* ---------- Sesión ---------- */
 async function mostrar(sesion) {
   const dentro = !db || !!sesion;
   $('#app').hidden = !dentro; $('#login').hidden = dentro; $('#salir').hidden = !db || !dentro;
-  if (dentro) await intentar(cargar);
+  if (dentro) { await intentar(cargar); limpiar(); }
 }
 $('#login').addEventListener('submit', e => {
   e.preventDefault();
@@ -242,4 +263,6 @@ $('#salir').addEventListener('click', async () => { await db.auth.signOut(); loc
 $('#mes').value = hoy().slice(0,7);
 $('#modo').textContent = db ? '' : 'Modo demo';
 limpiar();
-if (db) db.auth.getSession().then(({data}) => mostrar(data.session)); else mostrar();
+addEventListener('DOMContentLoaded', () => { // espera a los demás scripts
+  if (db) db.auth.getSession().then(({data}) => mostrar(data.session)); else mostrar();
+});

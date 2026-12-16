@@ -43,7 +43,9 @@ function interpretar(filas) {
       account_to: null, date: aFecha(f[tipoCol-1]), amount: aMonto(f[c.monto]),
       detail: String(f[c.detalle] ?? '').trim().slice(0,120),
       ruc_emisor: null, comprobante: null, foto_path: null};
-    if (m.method && m.account && m.date && m.amount > 0 && m.detail) validos.push(m);
+    if (type === 'egreso' && category === 'Ahorro' && m.account !== AHORRO)
+      Object.assign(m, {type:'transferencia', account_to: AHORRO, method: null});
+    if ((m.method || m.type === 'transferencia') && m.account && m.date && m.amount > 0 && m.detail) validos.push(m);
     else errores.push(h + i + 2); // número de fila en la hoja
   });
   return {validos, errores, sinCategoria};
