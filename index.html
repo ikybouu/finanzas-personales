@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.supabase.co">
+<title>Finanzas</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header><h1>Finanzas</h1><span id="modo"></span><input type="month" id="mes" aria-label="Mes"><button id="salir" hidden>Salir</button></header>
+
+<form id="login" class="panel" hidden>
+  <h2>Iniciar sesión</h2>
+  <label>Correo<input name="email" type="email" required autocomplete="username"></label>
+  <label>Contraseña<input name="password" type="password" required autocomplete="current-password"></label>
+  <button class="primario">Entrar</button>
+</form>
+
+<main id="app" hidden>
+  <form id="mov" class="panel">
+    <h2>Registrar movimiento</h2>
+    <div class="tipo">
+      <label><input type="radio" name="type" value="egreso" checked><span>Egreso</span></label>
+      <label><input type="radio" name="type" value="ingreso"><span>Ingreso</span></label>
+      <label><input type="radio" name="type" value="transferencia"><span>Transferir</span></label>
+    </div>
+    <label>Detalle<input name="detail" required maxlength="120"></label>
+    <label>Categoría<select name="category"></select></label>
+    <label>Método<select name="method"></select></label>
+    <label>Cuenta<select name="account"></select></label>
+    <label id="destino">Cuenta destino<select name="account_to"></select></label>
+    <label id="comision">Comisión (opcional)<input name="fee" type="number" inputmode="decimal" min="0" step="0.01"></label>
+    <label>Fecha<input name="date" type="date" required></label>
+    <label>Monto (S/)<input name="amount" type="number" inputmode="decimal" min="0.01" step="0.01" required></label>
+    <button class="primario" id="guardar">Agregar</button>
+  </form>
+
+  <section class="centro">
+    <div class="kpis">
+      <div class="panel">Ingresos<b id="ing"></b></div>
+      <div class="panel">Egresos<b id="egr"></b></div>
+      <div class="panel resto">Te queda<b id="rest"></b></div>
+      <div class="panel">Ahorrado<b id="aho"></b></div>
+    </div>
+    <div class="panel"><h2>Gastos por categoría</h2><div class="torta"><div id="dona"></div><ul id="leyenda"></ul></div></div>
+    <div class="panel"><h2>Egresos, últimos 6 meses</h2><div id="barras"></div></div>
+    <div class="panel"><h2>Presupuesto mensual por categoría</h2><div id="presu"></div></div>
+    <div class="panel"><h2>Saldo acumulado por cuenta</h2><small>Escribe tu saldo real para ajustar una cuenta.</small><ul id="saldos"></ul></div>
+    <div class="panel"><h2>Respaldo</h2><button id="exportar" type="button">Exportar datos</button><label>Importar respaldo<input id="importar" type="file" accept=".json"></label></div>
+  </section>
+
+  <section class="panel"><h2>Movimientos del mes</h2><ul id="lista"></ul></section>
+</main>
+<p id="aviso" role="status"></p>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
