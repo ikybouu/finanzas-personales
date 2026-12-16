@@ -192,9 +192,21 @@ function pintar() {
   }).join('');
 
   const hasta = movs.filter(m => m.date.slice(0,7) <= mes);
-  const fila = c => `<li><span>${esc(c.name)}<small>Este mes: ${soles(neto(c.name, delMes))}${c.available ? '' : ', no disponible'}</small></span><b>${soles(saldo(c.name, hasta))}</b></li>`;
-  $('#saldos').innerHTML = cuentas.filter(c => c.active || saldo(c.name, hasta)).map(fila).join('')
-    + `<li>Disponible para gastar<b>${soles(disponibles.reduce((s,c) => s + saldo(c.name, hasta), 0))}</b></li>`;
+  // La barra compara lo que queda con lo que hubo en el mes (saldo anterior + entradas)
+  const antes = movs.filter(m => m.date.slice(0,7) < mes);
+  const lista = cuentas.filter(c => c.active || saldo(c.name, hasta)).map(c => {
+    const queda = saldo(c.name, hasta);
+    const entro = delMes.reduce((s,m) => s + (m.account_to === c.name || (m.account === c.name && m.type === 'ingreso') ? centimos(m.amount) : 0), 0);
+    const tuvo = saldo(c.name, antes) + entro;
+    const pct = tuvo > 0 ? Math.max(0, Math.min(100, queda / tuvo * 100)) : 0;
+    return {c, queda, html: `<li class="tarjeta${queda < 0 ? ' pasado' : ''}"><div><span>${esc(c.name)}</span><b>${soles(queda)}</b></div>
+      <progress max="100" value="${pct}" aria-label="Saldo de ${esc(c.name)}"></progress>
+      <small>${tuvo > 0 ? `${Math.round(pct)}% de ${soles(tuvo)}` : 'Sin fondos este mes'}${c.available ? '' : ', ahorro o no disponible'}</small></li>`};
+  });
+  const sumar = l => soles(l.reduce((s,x) => s + x.queda, 0));
+  $('#saldos').innerHTML = `<li class="total"><span>Total en tarjetas</span><b>${sumar(lista)}</b></li>`
+    + `<li><span>Disponible para gastar</span><b>${sumar(lista.filter(x => x.c.available))}</b></li>`
+    + lista.map(x => x.html).join('');
   pintarGestion();
 
   $('#lista').innerHTML = delMes.map(m => `<li>

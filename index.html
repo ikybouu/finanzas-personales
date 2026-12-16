@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; script-src 'self' https://cdn.jsdelivr.net https://cdn.sheetjs.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.supabase.co">
 <title>Finanzas</title>
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=3">
 </head>
 <body>
 <header><h1>Finanzas</h1><span id="modo"></span><input type="month" id="mes" aria-label="Mes"><button id="salir" hidden>Salir</button></header>
@@ -50,8 +50,8 @@
       <div class="panel">Ahorrado<b id="aho"></b></div>
     </div>
     <div class="par">
-      <div class="panel"><h2>Gastos por categoría</h2><div class="torta"><div id="dona"></div><ul id="leyenda"></ul></div></div>
       <div class="panel"><h2>Saldo por tarjeta</h2><ul id="saldos"></ul></div>
+      <div class="panel"><h2>Gastos por categoría</h2><div class="torta"><div id="dona"></div><ul id="leyenda"></ul></div></div>
     </div>
     <div class="panel"><h2>Egresos, últimos 6 meses</h2><div id="barras"></div></div>
     <div class="panel"><h2>Presupuesto mensual por categoría</h2><div id="presu"></div></div>
@@ -69,9 +69,9 @@
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="config.js"></script>
-<script src="app.js"></script>
-<script src="boleta.js"></script>
-<script src="importar.js"></script>
-<script src="cuentas.js"></script>
+<script src="app.js?v=3"></script>
+<script src="boleta.js?v=3"></script>
+<script src="importar.js?v=3"></script>
+<script src="cuentas.js?v=3"></script>
 </body>
 </html>
