@@ -117,10 +117,17 @@ form.addEventListener('submit', e => {
     if (esT && !editando && fee > 0) lista.push({...m, id: crypto.randomUUID(), type:'egreso', category:'Operaciones bancarias',
       method:'Banca móvil', account_to: null, ruc_emisor: null, comprobante: null, foto_path: null, detail: ('Comisión: ' + m.detail).slice(0,120), amount: fee});
     await guardarMovs(lista);
+    const esNuevo = !editando;
     $('#mes').value = form.date.value.slice(0,7);
     limpiar(); await cargar();
+    if (db && esNuevo) notificar(m.id); // no bloquea el registro
   }).finally(() => boton.disabled = false);
 });
+
+async function notificar(id) {
+  const {error} = await db.functions.invoke('notificar-whatsapp', {body: {id}});
+  $('#aviso').textContent = error ? 'Registrado, pero no se envió el WhatsApp.' : 'Registrado. Confirmación enviada a WhatsApp.';
+}
 
 /* ---------- Dashboard ---------- */
 const suma = (l, t) => l.filter(m => m.type === t).reduce((s,m) => s + centimos(m.amount), 0);
