@@ -74,8 +74,9 @@ async function guardarPresu(category, amount) {
   if (db) return ok(await db.from('budgets').upsert({category, amount}, {onConflict:'user_id,category'}));
   local.guardar('presu', {...presupuestos, [category]: amount});
 }
+const limite = (ms, texto) => new Promise((_, no) => setTimeout(() => no(new Error(texto)), ms));
 async function intentar(fn) {
-  try { $('#aviso').textContent = ''; await fn(); }
+  try { $('#aviso').textContent = ''; await Promise.race([fn(), limite(30000, 'tardó demasiado; Supabase puede tener problemas.')]); }
   catch (e) { $('#aviso').textContent = 'No se pudo completar: ' + e.message; }
 }
 
@@ -277,5 +278,9 @@ $('#mes').value = hoy().slice(0,7);
 $('#modo').textContent = db ? '' : 'Modo demo';
 limpiar();
 addEventListener('DOMContentLoaded', () => { // espera a los demás scripts
-  if (db) db.auth.getSession().then(({data}) => mostrar(data.session)); else mostrar();
+  if (!db) return mostrar();
+  // Si Supabase no responde, se muestra el inicio de sesión en vez de quedar en "Cargando…"
+  Promise.race([db.auth.getSession(), limite(8000, 'Supabase no responde. Reintenta en unos minutos.')])
+    .then(({data}) => mostrar(data.session))
+    .catch(e => { mostrar(null); $('#aviso').textContent = e.message; });
 });
