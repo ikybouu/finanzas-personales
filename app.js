@@ -259,6 +259,7 @@ $('#importar').addEventListener('change', e => intentar(async () => {
 
 /* ---------- Sesión ---------- */
 async function mostrar(sesion) {
+  $('#aviso').textContent = '';
   const dentro = !db || !!sesion;
   $('#app').hidden = !dentro; $('#login').hidden = dentro; $('#salir').hidden = !db || !dentro;
   if (dentro) { await intentar(cargar); limpiar(); }

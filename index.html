@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; script-src 'self' https://cdn.jsdelivr.net https://cdn.sheetjs.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.supabase.co">
 <title>Finanzas</title>
-<link rel="stylesheet" href="styles.css?v=3">
+<link rel="stylesheet" href="styles.css?v=4">
 </head>
 <body>
 <header><h1>Finanzas</h1><span id="modo"></span><input type="month" id="mes" aria-label="Mes"><button id="salir" hidden>Salir</button></header>
@@ -63,15 +63,16 @@
 
   <section class="panel"><h2>Movimientos del mes</h2><ul id="lista"></ul></section>
 </main>
-<p id="aviso" role="status"></p>
+<p id="aviso" role="status">Cargando…</p>
+<script src="errores.js?v=4"></script>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=3"></script>
-<script src="boleta.js?v=3"></script>
-<script src="importar.js?v=3"></script>
-<script src="cuentas.js?v=3"></script>
+<script src="app.js?v=4"></script>
+<script src="boleta.js?v=4"></script>
+<script src="importar.js?v=4"></script>
+<script src="cuentas.js?v=4"></script>
 </body>
 </html>
