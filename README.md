@@ -1,31 +1,27 @@
 # Finanzas personales
 
-## 1. Probar en la portátil
-En la carpeta ejecuta `python -m http.server 8000` y abre http://localhost:8000. Sin configurar nada funciona en modo demo.
+Web estática (HTML, CSS y JavaScript) con datos en Supabase.
 
-## 2. Base de datos (Supabase)
-1. Crea un proyecto en https://supabase.com.
-2. SQL Editor: ejecuta `schema.sql` y luego `migracion_002.sql` y `migracion_003.sql`. Para WhatsApp, despliega `supabase/functions/notificar-whatsapp`.
-3. Authentication > Users: crea tu usuario (correo y contraseña).
-4. Authentication: desactiva el registro de nuevos usuarios.
-5. Copia la URL del proyecto y la clave `sb_publishable_...` en `config.js`.
+## Archivos
+- `index.html`, `styles.css`: pantalla.
+- `app.js`: registro, dashboard y saldos. `cuentas.js`: tarjetas. `boleta.js`: QR y foto. `importar.js`: Excel/CSV. `errores.js`: muestra errores en pantalla.
+- `config.js`: tu URL y clave de Supabase (NO se sobrescribe; `config.ejemplo.js` es solo una plantilla).
+- `schema.sql`, `migracion_002.sql`, `migracion_003.sql`, `migracion_cuentas.sql`: base de datos, en ese orden.
+- `supabase/functions/notificar-whatsapp/index.ts`: confirmación por WhatsApp (opcional).
 
-## 3. Publicar en GitHub Pages
-    git init
+## Base de datos (una sola vez)
+Supabase > SQL Editor, origen **Database** (no Logs). Ejecuta en orden solo los que falten.
+Comprobar: `select to_regclass('public.accounts');` (si devuelve null, falta `migracion_cuentas.sql`).
+
+## config.js
+    window.CONFIG = { url: 'https://TU-PROYECTO.supabase.co', key: 'sb_publishable_...' };
+
+## Probar en la portátil
+    python -m http.server 8080
+Abre http://localhost:8080
+
+## Publicar
     git add .
-    git commit -m "feat: registro, dashboard y movimientos"
-    git branch -M main
-    git remote add origin https://github.com/TU_USUARIO/finanzas.git
-    git push -u origin main
-
-En GitHub: Settings > Pages > Deploy from a branch > `main` / `(root)`.
-URL: https://TU_USUARIO.github.io/finanzas/
-
-## Tarjetas
-Ejecuta `migracion_cuentas.sql` en Supabase (una sola vez).
-
-## Importar historial
-En Google Sheets: Archivo > Descargar > Microsoft Excel (.xlsx) y cárgalo en la web.
-
-## 4. En el celular
-Abre la URL y usa "Agregar a pantalla de inicio".
+    git commit -m "actualización"
+    git push
+Settings > Pages > rama `main`, carpeta `/ (root)`. Tras cambiar archivos: Ctrl + F5.
